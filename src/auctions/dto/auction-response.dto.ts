@@ -20,5 +20,6 @@ export class AuctionResponseDto {
   endsAt: Date;
 
   @Expose()
+  @Transform(({ obj }) => obj.owner?.username ?? obj.owner_name)
   owner_name: string;
 }

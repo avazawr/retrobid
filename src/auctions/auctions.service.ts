@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Auction } from './auctions.entity.js';
 import { Repository } from 'typeorm';
@@ -13,6 +13,7 @@ export class AuctionsService {
     private readonly auctions: Repository<Auction>,
   ) {}
 
+  // create
   async create(auction: CreateAuctionDto, owner: AuthUser) {
     const new_auction: Auction = this.auctions.create(auction);
 
@@ -30,5 +31,29 @@ export class AuctionsService {
       ...savedAuction,
       owner_name: owner.username,
     };
+  }
+
+  // getAll
+  async getAllAuctions(): Promise<Auction[]> {
+    return this.auctions.find({
+      relations: {
+        owner: true,
+      },
+    });
+  }
+
+  // findById
+  async findById(id: string): Promise<Auction> {
+    const auction = await this.auctions.findOne({
+      where: { id },
+      relations: {
+        owner: true,
+      },
+    });
+
+    if (!auction) {
+      throw new NotFoundException(`Auction with ID ${id} not found`);
+    }
+    return auction;
   }
 }
