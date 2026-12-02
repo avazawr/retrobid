@@ -1,0 +1,23 @@
+import { Body, Controller, Post } from '@nestjs/common';
+import { AuctionsService } from './auctions.service.js';
+import { CurrentUser } from '../auth/current-user.decorator.js';
+import type { AuthUser } from '../auth/auth.types.js';
+import { CreateAuctionDto } from './dto/create-auction.dto.js';
+import { plainToInstance } from 'class-transformer';
+import { AuctionResponseDto } from './dto/auction-response.dto.js';
+
+@Controller('auctions')
+export class AuctionsController {
+  constructor(private readonly auctionsService: AuctionsService) {}
+
+  @Post()
+  async createAuction(
+    @CurrentUser() user: AuthUser,
+    @Body() body: CreateAuctionDto,
+  ): Promise<AuctionResponseDto> {
+    const result = await this.auctionsService.create(body, user);
+    return plainToInstance(AuctionResponseDto, result, {
+      excludeExtraneousValues: true,
+    });
+  }
+}
