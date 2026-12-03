@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { AuctionsService } from './auctions.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -13,6 +15,7 @@ import { CreateAuctionDto } from './dto/create-auction.dto.js';
 import { plainToInstance } from 'class-transformer';
 import { AuctionResponseDto } from './dto/auction-response.dto.js';
 import { Public } from '../auth/public.decorator.js';
+import type { AuctionStatus } from './auctions.service.js';
 
 @Controller('auctions')
 export class AuctionsController {
@@ -31,8 +34,14 @@ export class AuctionsController {
 
   @Public()
   @Get()
-  async getAll(): Promise<AuctionResponseDto[]> {
-    const auctions = await this.auctionsService.getAllAuctions();
+  async getAll(
+    @Query('status') status?: AuctionStatus,
+  ): Promise<AuctionResponseDto[]> {
+    if (status && status !== 'open' && status !== 'closed') {
+      throw new BadRequestException('Invalid auction status');
+    }
+
+    const auctions = await this.auctionsService.getAllAuctions(status);
 
     return plainToInstance(AuctionResponseDto, auctions, {
       excludeExtraneousValues: true,

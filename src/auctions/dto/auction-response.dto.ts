@@ -30,4 +30,8 @@ export class AuctionResponseDto {
   @Expose()
   @Type(() => Number)
   bidCount: number;
+
+  @Expose()
+  @Transform(({ obj }) => (new Date() < obj.endsAt ? 'open' : 'closed'))
+  status: 'open' | 'closed';
 }

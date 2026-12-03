@@ -12,6 +12,8 @@ export type AuctionWithStats = Auction & {
   bidCount: number;
 };
 
+export type AuctionStatus = 'open' | 'closed';
+
 @Injectable()
 export class AuctionsService {
   constructor(
@@ -76,17 +78,6 @@ export class AuctionsService {
     };
   }
 
-  // getAll
-  // async getAllAuctions(): Promise<AuctionWithStats[]> {
-  //   const auctions = await this.auctions.find({
-  //     relations: {
-  //       owner: true,
-  //     },
-  //   });
-
-  //   return Promise.all(auctions.map((auction) => this.addStats(auction)));
-  // }
-
   private async getAllBidStats(): Promise<
     Map<string, { bidCount: number; currentPriceInCents: number }>
   > {
@@ -110,12 +101,26 @@ export class AuctionsService {
     );
   }
 
-  async getAllAuctions(): Promise<AuctionWithStats[]> {
-    const auctions = await this.auctions.find({
-      relations: {
-        owner: true,
-      },
-    });
+  async getAllAuctions(status?: AuctionStatus): Promise<AuctionWithStats[]> {
+    const now = new Date();
+
+    console.log('STATUS:', status);
+    // status
+    const query = this.auctions
+      .createQueryBuilder('auction')
+      .leftJoinAndSelect('auction.owner', 'owner');
+
+    if (status === 'closed') {
+      query
+        .where('auction.endsAt <= :now', { now })
+        .orderBy('auction.endsAt', 'DESC');
+    } else {
+      query
+        .where('auction.endsAt > :now', { now })
+        .orderBy('auction.endsAt', 'ASC');
+    }
+
+    const auctions = await query.getMany();
 
     const stats = await this.getAllBidStats();
 
