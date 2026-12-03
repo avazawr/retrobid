@@ -1,4 +1,4 @@
-import { Expose, Transform } from 'class-transformer';
+import { Expose, Transform, Type } from 'class-transformer';
 
 export class AuctionResponseDto {
   @Expose()
@@ -22,4 +22,12 @@ export class AuctionResponseDto {
   @Expose()
   @Transform(({ obj }) => obj.owner?.username ?? obj.owner_name)
   owner_name: string;
+
+  @Expose()
+  @Type(() => Number)
+  currentPriceInCents: number;
+
+  @Expose()
+  @Type(() => Number)
+  bidCount: number;
 }

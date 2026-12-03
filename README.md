@@ -64,3 +64,75 @@ owner_name: string;
 Allerdings erscheint mir diese Lösung etwas umständlich und nicht intuitiv.
 
 **Frage: Ist das so in Ordnung, oder wäre es besser, im POST-Service eine zusätzliche Datenbankabfrage durchzuführen?**
+
+## `currentPriceInCents` and `bidCount`
+
+Es wurde entschieden, keine separaten Felder zur `Auction`-Entity hinzuzufügen, um zu vermeiden, dass bei jedem erfolgreichen Gebot zwei Tabellen synchronisiert werden müssen.
+
+Dafür musste das `Bid`-Repository in den `AuctionsService` injiziert werden, um eine zirkuläre Abhängigkeit zu vermeiden.
+
+Ich möchte Feedback dazu erhalten, ob dieser Ansatz sinnvoll ist und, falls nicht, welche Alternativen es gibt.
+
+Da die Gebotsstatistik separat abgefragt werden musste, führte die ursprüngliche Implementierung von `getAllAuctions()` zu einer zu großen Anzahl von Datenbankabfragen:
+
+```typescript
+async getAllAuctions(): Promise<AuctionWithStats[]> {
+  const auctions = await this.auctions.find({
+    relations: {
+      owner: true,
+    },
+  });
+
+  return Promise.all(auctions.map((auction) => this.addStats(auction)));
+}
+```
+
+Eine Lösung wurde mithilfe des `QueryBuilder` gefunden. Allerdings verstehe ich noch nicht vollständig, wie dieser funktioniert.
+
+```typescript
+private async getAllBidStats(): Promise<
+    Map<string, { bidCount: number; currentPriceInCents: number }>
+  > {
+    const rows = await this.bids
+      .createQueryBuilder('bid')
+      .innerJoin('bid.auction', 'auction')
+      .select('auction.id', 'auctionId')
+      .addSelect('COUNT(bid.id)', 'bidCount')
+      .addSelect('MAX(bid.amountInCents)', 'currentPriceInCents')
+      .groupBy('auction.id')
+      .getRawMany();
+
+    return new Map(
+      rows.map((row) => [
+        row.auctionId,
+        {
+          bidCount: Number(row.bidCount),
+          currentPriceInCents: Number(row.currentPriceInCents),
+        },
+      ]),
+    );
+  }
+
+  async getAllAuctions(): Promise<AuctionWithStats[]> {
+    const auctions = await this.auctions.find({
+      relations: {
+        owner: true,
+      },
+    });
+
+    const stats = await this.getAllBidStats();
+
+    return auctions.map((auction) => {
+      const bidStats = stats.get(auction.id);
+
+      return {
+        ...auction,
+        bidCount: bidStats?.bidCount ?? 0,
+        currentPriceInCents:
+          bidStats?.currentPriceInCents ?? auction.startingPriceInCents,
+      };
+    });
+  }
+```
+
+Ich habe eine Frage: Wie löst man solche Aufgaben in realen Projekten?

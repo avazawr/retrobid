@@ -53,6 +53,8 @@ describe('Users (e2e)', () => {
       createdAt: expect.any(String),
       endsAt: expect.any(String),
       owner_name: 'ada',
+      bidCount: 0,
+      currentPriceInCents: 5000,
     });
   });
 
