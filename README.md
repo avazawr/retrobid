@@ -136,3 +136,11 @@ private async getAllBidStats(): Promise<
 ```
 
 Ich habe eine Frage: Wie löst man solche Aufgaben in realen Projekten?
+
+## **status** und **maxPrice**
+
+Nach der Implementierung der Filterung habe ich `QueryBuilder` direkt in der Service-Methode `getAllAuctions` verwendet.
+
+Die Methode `getAllBidStats` aus der vorherigen Aufgabe wurde dadurch überflüssig und entfernt.
+
+**Hinweis:** Aufgrund des Zeitmangels habe ich für das Schreiben der Tests in dieser Phase KI verwendet.

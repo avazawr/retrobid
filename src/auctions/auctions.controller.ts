@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Query,
@@ -36,12 +37,17 @@ export class AuctionsController {
   @Get()
   async getAll(
     @Query('status') status?: AuctionStatus,
+    @Query('maxPriceInCents', new ParseIntPipe({ optional: true }))
+    maxPriceInCents?: number,
   ): Promise<AuctionResponseDto[]> {
     if (status && status !== 'open' && status !== 'closed') {
       throw new BadRequestException('Invalid auction status');
     }
 
-    const auctions = await this.auctionsService.getAllAuctions(status);
+    const auctions = await this.auctionsService.getAllAuctions(
+      status,
+      maxPriceInCents,
+    );
 
     return plainToInstance(AuctionResponseDto, auctions, {
       excludeExtraneousValues: true,

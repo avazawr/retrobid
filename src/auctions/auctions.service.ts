@@ -78,38 +78,24 @@ export class AuctionsService {
     };
   }
 
-  private async getAllBidStats(): Promise<
-    Map<string, { bidCount: number; currentPriceInCents: number }>
-  > {
-    const rows = await this.bids
-      .createQueryBuilder('bid')
-      .innerJoin('bid.auction', 'auction')
-      .select('auction.id', 'auctionId')
-      .addSelect('COUNT(bid.id)', 'bidCount')
-      .addSelect('MAX(bid.amountInCents)', 'currentPriceInCents')
-      .groupBy('auction.id')
-      .getRawMany();
-
-    return new Map(
-      rows.map((row) => [
-        row.auctionId,
-        {
-          bidCount: Number(row.bidCount),
-          currentPriceInCents: Number(row.currentPriceInCents),
-        },
-      ]),
-    );
-  }
-
-  async getAllAuctions(status?: AuctionStatus): Promise<AuctionWithStats[]> {
-    const now = new Date();
-
-    console.log('STATUS:', status);
-    // status
+  async getAllAuctions(
+    status?: AuctionStatus,
+    maxPriceInCents?: number,
+  ): Promise<AuctionWithStats[]> {
     const query = this.auctions
       .createQueryBuilder('auction')
-      .leftJoinAndSelect('auction.owner', 'owner');
+      .leftJoinAndSelect('auction.owner', 'owner')
+      .leftJoin('auction.bids', 'bid')
+      .addSelect('COUNT(bid.id)', 'bidCount')
+      .addSelect(
+        'COALESCE(MAX(bid.amountInCents), auction.startingPriceInCents)',
+        'currentPriceInCents',
+      )
+      .groupBy('auction.id')
+      .addGroupBy('owner.id');
 
+    //status
+    const now = new Date();
     if (status === 'closed') {
       query
         .where('auction.endsAt <= :now', { now })
@@ -120,18 +106,21 @@ export class AuctionsService {
         .orderBy('auction.endsAt', 'ASC');
     }
 
-    const auctions = await query.getMany();
+    // maxPriceInCents
+    if (maxPriceInCents !== undefined) {
+      query.having(
+        `COALESCE(MAX(bid.amountInCents), auction.startingPriceInCents) <= :maxPrice`,
+        { maxPrice: maxPriceInCents },
+      );
+    }
 
-    const stats = await this.getAllBidStats();
+    const { raw, entities } = await query.getRawAndEntities();
 
-    return auctions.map((auction) => {
-      const bidStats = stats.get(auction.id);
-
+    return entities.map((auction, index) => {
       return {
         ...auction,
-        bidCount: bidStats?.bidCount ?? 0,
-        currentPriceInCents:
-          bidStats?.currentPriceInCents ?? auction.startingPriceInCents,
+        bidCount: Number(raw[index].bidCount),
+        currentPriceInCents: Number(raw[index].currentPriceInCents),
       };
     });
   }

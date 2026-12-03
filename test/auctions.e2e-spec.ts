@@ -3,6 +3,9 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { Repository } from 'typeorm';
+import { Auction } from '../src/auctions/auctions.entity.js';
+import { getRepositoryToken } from '@nestjs/typeorm';
 
 describe('Users (e2e)', () => {
   let app: INestApplication<App>;
@@ -55,6 +58,7 @@ describe('Users (e2e)', () => {
       owner_name: 'ada',
       bidCount: 0,
       currentPriceInCents: 5000,
+      status: 'open',
     });
   });
 
@@ -144,5 +148,91 @@ describe('Users (e2e)', () => {
       .expect(200);
 
     expect(response.body).toHaveLength(2);
+  });
+
+  //filter auctions by maxPriceInCents
+  it('filter auctions by maxPriceInCents', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ username: 'ada', password: 'correct horse battery staple' })
+      .expect(200);
+
+    // Auction below the limit
+    await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${login.body.accessToken}`)
+      .send({
+        title: 'Cheap auction',
+        description: 'Auction below the price limit',
+        startingPriceInCents: 3000,
+      })
+      .expect(201);
+
+    // Auction above the limit
+    await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${login.body.accessToken}`)
+      .send({
+        title: 'Expensive auction',
+        description: 'Auction above the price limit',
+        startingPriceInCents: 6000,
+      })
+      .expect(201);
+
+    const response = await request(app.getHttpServer())
+      .get('/auctions?maxPriceInCents=5000')
+      .expect(200);
+
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].title).toBe('Cheap auction');
+    expect(response.body[0].currentPriceInCents).toBe(3000);
+  });
+
+  //filter auctions by status and maxPriceInCents
+  it('filter auctions by status and maxPriceInCents', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ username: 'ada', password: 'correct horse battery staple' })
+      .expect(200);
+
+    // Open auction
+    await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${login.body.accessToken}`)
+      .send({
+        title: 'Open auction',
+        description: 'Open auction below the price limit',
+        startingPriceInCents: 3000,
+      })
+      .expect(201);
+
+    // Closed auction
+    const auc = await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${login.body.accessToken}`)
+      .send({
+        title: 'Closed auction',
+        description: 'Closed auction below the price limit',
+        startingPriceInCents: 4000,
+      })
+      .expect(201);
+
+    // auction is ended! ;)
+    const auctionRepository = app.get<Repository<Auction>>(
+      getRepositoryToken(Auction),
+    );
+
+    await auctionRepository.update(auc.body.id, {
+      endsAt: new Date(Date.now() - 1000),
+    });
+
+    const response = await request(app.getHttpServer())
+      .get('/auctions?status=closed&maxPriceInCents=5000')
+      .expect(200);
+
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].title).toBe('Closed auction');
+    expect(response.body[0].status).toBe('closed');
+    expect(response.body[0].currentPriceInCents).toBe(4000);
   });
 });

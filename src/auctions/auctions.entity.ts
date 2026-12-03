@@ -4,10 +4,12 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { User } from '../users/user.entity.js';
+import { Bid } from '../bids/bids.entity.js';
 
 @Entity('auctions')
 export class Auction {
@@ -32,4 +34,7 @@ export class Auction {
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'ownerId' })
   owner: Relation<User>;
+
+  @OneToMany(() => Bid, (bid) => bid.auction)
+  bids: Relation<Bid[]>;
 }
