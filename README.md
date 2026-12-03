@@ -41,6 +41,7 @@ Im POST-Service sollte laut Aufgabenstellung eine Auktion inklusive `owner_name`
 Einen zusätzlichen Abruf des Users aus der Datenbank hielt ich für unnötig, da ich seine Daten bereits über das Token hatte. Deshalb gebe ich Folgendes zurück:
 
 ```typescript
+// aauctions/auctions.service.ts
 const savedAuction = await this.auctions.save(new_auction); // Enthält kein owner_name.
 
 return {
@@ -54,6 +55,7 @@ Bei GET-Anfragen soll jedoch einfach das `AuctionResponseDto` zurückgegeben wer
 Damit beides funktioniert, habe ich folgende Lösung gefunden:
 
 ```typescript
+// auctions/dto/auction-response.dto.ts
 @Expose()
 @Transform(({ obj }) => obj.owner?.username ?? obj.owner_name)
 owner_name: string;
