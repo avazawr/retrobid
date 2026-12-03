@@ -57,7 +57,7 @@ describe('Users (e2e)', () => {
   });
 
   //create new auction with errors
-  it('Create new auction', async () => {
+  it('Create new auction with errors', async () => {
     const login = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ username: 'ada', password: 'correct horse battery staple' })
@@ -65,7 +65,6 @@ describe('Users (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .post('/auctions')
-
       .send({
         title: 'Vintage Sony PlayStation 1 Console',
         description:
@@ -100,5 +99,48 @@ describe('Users (e2e)', () => {
       .expect(400);
 
     expect(response3.body.message).toContain('endsAt must be in the future');
+  });
+
+  //get auctions
+  it('get auctions', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ username: 'ada', password: 'correct horse battery staple' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${login.body.accessToken}`)
+      .send({
+        title: 'Vintage Sony PlayStation 1 Console',
+        description:
+          'Original Sony PlayStation 1 console in good working condition. Includes one controller, power cable and AV cable. Minor signs of use. Perfect for retro gaming collectors.',
+        startingPriceInCents: 5000,
+      })
+      .expect(201);
+
+    const auction = await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${login.body.accessToken}`)
+      .send({
+        title: 'Vintage Sony',
+        description: 'Original Sony PlayStation 1',
+        startingPriceInCents: 1000,
+      })
+      .expect(201);
+
+    // Get one auction
+    const singleResponse = await request(app.getHttpServer())
+      .get(`/auctions/${auction.body.id}`)
+      .expect(200);
+
+    expect(singleResponse.body.id).toBe(auction.body.id);
+
+    // Get all auctions
+    const response = await request(app.getHttpServer())
+      .get('/auctions')
+      .expect(200);
+
+    expect(response.body).toHaveLength(2);
   });
 });
