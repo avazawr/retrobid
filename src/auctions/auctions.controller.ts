@@ -23,11 +23,32 @@ import { Public } from '../auth/public.decorator.js';
 import type { AuctionStatus } from './auctions.service.js';
 import { UpdateAuctionDto } from './dto/update-auction.dto.js';
 import { AuctionMyBidsResponseDto } from './dto/auction-my-bids-response.dto.js';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiQuery,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 
 @Controller('auctions')
 export class AuctionsController {
   constructor(private readonly auctionsService: AuctionsService) {}
 
+  @ApiCreatedResponse({
+    description: 'Auction created successfully',
+    type: AuctionResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid auction data',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Unauthorized',
+  })
   @Post()
   async createAuction(
     @CurrentUser() user: AuthUser,
@@ -39,6 +60,25 @@ export class AuctionsController {
     });
   }
 
+  @ApiOkResponse({
+    description: 'Auction updated successfully',
+    type: AuctionResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid auction ID or update data',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Unauthorized',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only the owner may edit this auction',
+  })
+  @ApiNotFoundResponse({
+    description: 'Auction not found',
+  })
+  @ApiConflictResponse({
+    description: 'Auction with bids cannot be updated',
+  })
   @Patch(':id')
   async updateAuction(
     @Param('id', ParseUUIDPipe) id: string,
@@ -51,6 +91,24 @@ export class AuctionsController {
     });
   }
 
+  @ApiNoContentResponse({
+    description: 'Auction deleted successfully',
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid auction ID',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Unauthorized',
+  })
+  @ApiForbiddenResponse({
+    description: 'Only the owner may delete this auction',
+  })
+  @ApiNotFoundResponse({
+    description: 'Auction not found',
+  })
+  @ApiConflictResponse({
+    description: 'Auction with bids cannot be deleted',
+  })
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   deleteAuction(
@@ -60,6 +118,13 @@ export class AuctionsController {
     return this.auctionsService.remove(id, user);
   }
 
+  @ApiOkResponse({
+    description: 'List of auctions the user has participated in',
+    type: [AuctionMyBidsResponseDto],
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Unauthorized',
+  })
   @Get('/my-bids')
   async getMyBids(
     @CurrentUser() user: AuthUser,
@@ -71,6 +136,26 @@ export class AuctionsController {
     });
   }
 
+  @ApiOkResponse({
+    description: 'List of auctions retrieved successfully',
+    type: [AuctionResponseDto],
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid status or maxPriceInCents query parameter',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['open', 'closed'],
+    description: 'Filter auctions by status',
+  })
+  @ApiQuery({
+    name: 'maxPriceInCents',
+    required: false,
+    type: Number,
+    description: 'Maximum current price in cents',
+    example: 5000,
+  })
   @Public()
   @Get()
   async getAll(
@@ -92,6 +177,16 @@ export class AuctionsController {
     });
   }
 
+  @ApiOkResponse({
+    description: 'Auction retrieved successfully',
+    type: AuctionResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid auction ID',
+  })
+  @ApiNotFoundResponse({
+    description: 'Auction not found',
+  })
   @Public()
   @Get(':id')
   async getAuctionById(

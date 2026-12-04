@@ -1,4 +1,4 @@
-import { PartialType, PickType } from '@nestjs/mapped-types';
+import { PartialType, PickType } from '@nestjs/swagger';
 import { CreateAuctionDto } from './create-auction.dto.js';
 
 export class UpdateAuctionDto extends PartialType(

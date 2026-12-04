@@ -53,6 +53,36 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+### API Documentation
+
+Swagger UI is available at `/api` when the application is not running in production.
+
+It allows you to explore and test the API directly from your browser.
+
+**Authentication in Swagger:**
+
+1. Register a user using `POST /auth/register`.
+2. Log in using `POST /auth/login` and copy the returned `accessToken`.
+3. Click **Authorize** in Swagger UI and enter the token.
+4. Swagger automatically includes the Bearer token in requests to protected endpoints.
+
+**API Routes**
+
+| Method | Path                 | Authentication |
+| ------ | -------------------- | -------------- |
+| POST   | `/auth/register`     | No             |
+| POST   | `/auth/login`        | No             |
+| POST   | `/auctions`          | Yes            |
+| GET    | `/auctions`          | No             |
+| GET    | `/auctions/:id`      | No             |
+| PATCH  | `/auctions/:id`      | Yes            |
+| DELETE | `/auctions/:id`      | Yes            |
+| GET    | `/auctions/my-bids`  | Yes            |
+| GET    | `/auctions/:id/bids` | Yes            |
+| POST   | `/auctions/:id/bids` | Yes            |
+
+`Yes` means a valid JWT Bearer token is required.
+
 ## Design Decisions
 
 **1. Auction and User Relationship**
