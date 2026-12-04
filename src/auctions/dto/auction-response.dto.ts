@@ -34,4 +34,7 @@ export class AuctionResponseDto {
   @Expose()
   @Transform(({ obj }) => (new Date() < obj.endsAt ? 'open' : 'closed'))
   status: 'open' | 'closed';
+
+  @Expose()
+  winner: string;
 }

@@ -16,6 +16,7 @@ import { UpdateAuctionDto } from './dto/update-auction.dto.js';
 export type AuctionWithStats = Auction & {
   currentPriceInCents: number;
   bidCount: number;
+  winner: string | null;
 };
 
 export type AuctionStatus = 'open' | 'closed';
@@ -35,31 +36,6 @@ export class AuctionsService {
         auction: { id: auctionId },
       },
     });
-  }
-  private async getCurrentPrice(auction: Auction): Promise<number> {
-    const highestBid = await this.bids.findOne({
-      where: {
-        auction: { id: auction.id },
-      },
-      order: {
-        amountInCents: 'DESC',
-      },
-    });
-
-    return highestBid?.amountInCents ?? auction.startingPriceInCents;
-  }
-
-  private async addStats(auction: Auction): Promise<AuctionWithStats> {
-    const [bidCount, currentPriceInCents] = await Promise.all([
-      this.getBidCount(auction.id),
-      this.getCurrentPrice(auction),
-    ]);
-
-    return {
-      ...auction,
-      bidCount,
-      currentPriceInCents,
-    };
   }
 
   // create
@@ -146,17 +122,12 @@ export class AuctionsService {
     const query = this.auctions
       .createQueryBuilder('auction')
       .leftJoinAndSelect('auction.owner', 'owner')
-      .leftJoin('auction.bids', 'bid')
-      .addSelect('COUNT(bid.id)', 'bidCount')
-      .addSelect(
-        'COALESCE(MAX(bid.amountInCents), auction.startingPriceInCents)',
-        'currentPriceInCents',
-      )
-      .groupBy('auction.id')
-      .addGroupBy('owner.id');
+      .leftJoinAndSelect('auction.bids', 'bid')
+      .leftJoinAndSelect('bid.user', 'bidUser');
 
-    //status
+    // status
     const now = new Date();
+
     if (status === 'closed') {
       query
         .where('auction.endsAt <= :now', { now })
@@ -169,21 +140,59 @@ export class AuctionsService {
 
     // maxPriceInCents
     if (maxPriceInCents !== undefined) {
-      query.having(
-        `COALESCE(MAX(bid.amountInCents), auction.startingPriceInCents) <= :maxPrice`,
+      const maxBidSubQuery = query
+        .subQuery()
+        .select('MAX(priceBid.amountInCents)')
+        .from(Bid, 'priceBid')
+        .innerJoin('priceBid.auction', 'priceAuction')
+        .where('priceAuction.id = auction.id')
+        .getQuery();
+
+      query.andWhere(
+        `COALESCE(${maxBidSubQuery}, auction.startingPriceInCents) <= :maxPrice`,
         { maxPrice: maxPriceInCents },
       );
     }
 
-    const { raw, entities } = await query.getRawAndEntities();
+    const auction = await query.getMany();
 
-    return entities.map((auction, index) => {
-      return {
-        ...auction,
-        bidCount: Number(raw[index].bidCount),
-        currentPriceInCents: Number(raw[index].currentPriceInCents),
-      };
-    });
+    return auction.map((item) => this.addStats(item));
+  }
+
+  private addStats(auction: Auction): AuctionWithStats {
+    let bidCount = this.calcBidsCount(auction);
+    let currentPriceInCents = this.calcCurrentPriceInCents(auction);
+    let winner = this.calcWinner(auction);
+
+    return {
+      ...auction,
+      bidCount,
+      currentPriceInCents,
+      winner,
+    };
+  }
+  private calcBidsCount(auction: Auction): number {
+    return auction.bids.length;
+  }
+  private calcCurrentPriceInCents(auction: Auction): number {
+    const maxBid = Math.max(
+      auction.startingPriceInCents,
+      ...auction.bids.map((bid) => bid.amountInCents),
+    );
+    return maxBid;
+  }
+
+  private calcWinner(auction: Auction): string | null {
+    if (new Date() < auction.endsAt) return null;
+    if (auction.bids.length === 0) return null;
+
+    const highestBid = auction.bids.reduce((max, bid) =>
+      bid.amountInCents > max.amountInCents ? bid : max,
+    );
+
+    if (!highestBid) return null;
+
+    return highestBid.user.username;
   }
 
   // findById
@@ -192,6 +201,9 @@ export class AuctionsService {
       where: { id },
       relations: {
         owner: true,
+        bids: {
+          user: true,
+        },
       },
     });
 

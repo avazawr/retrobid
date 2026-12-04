@@ -144,3 +144,41 @@ Nach der Implementierung der Filterung habe ich `QueryBuilder` direkt in der Ser
 Die Methode `getAllBidStats` aus der vorherigen Aufgabe wurde dadurch überflüssig und entfernt.
 
 **Hinweis:** Aufgrund des Zeitmangels habe ich für das Schreiben der Tests in dieser Phase KI verwendet.
+
+## Winner
+
+Bei der Implementierung der Winner-Funktion wurde deutlich, dass die Methode `getAllBidStats` zu umfangreich und schwer verständlich geworden war.
+
+Außerdem gab es Code-Duplikationen: Die Berechnung und Ergänzung zusätzlicher Felder für `findById` und `getAllAuctions` waren in unterschiedlichen Methoden implementiert und wurden unterschiedlich ausgeführt.
+
+Daher wurde ein Refactoring durchgeführt.
+
+**Ergebnis:**
+
+- Eine gemeinsame Methode `addStats` für beide Anwendungsfälle.
+- `addStats` greift nicht auf die Datenbank zu.
+
+```typescript
+private addStats(auction: Auction): AuctionWithStats {
+    let bidCount = this.calcBidsCount(auction);
+    let currentPriceInCents = this.calcCurrentPriceInCents(auction);
+    let winner = this.calcWinner(auction);
+
+    return {
+      ...auction,
+      bidCount,
+      currentPriceInCents,
+      winner,
+    };
+  }
+  private calcBidsCount(auction: Auction): number {
+    return auction.bids.length;
+  }
+  private calcCurrentPriceInCents(auction: Auction): number {
+    const maxBid = Math.max(
+      auction.startingPriceInCents,
+      ...auction.bids.map((bid) => bid.amountInCents),
+    );
+    return maxBid;
+  }
+```
