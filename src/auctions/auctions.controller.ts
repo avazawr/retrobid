@@ -2,10 +2,14 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -17,6 +21,7 @@ import { plainToInstance } from 'class-transformer';
 import { AuctionResponseDto } from './dto/auction-response.dto.js';
 import { Public } from '../auth/public.decorator.js';
 import type { AuctionStatus } from './auctions.service.js';
+import { UpdateAuctionDto } from './dto/update-auction.dto.js';
 
 @Controller('auctions')
 export class AuctionsController {
@@ -31,6 +36,27 @@ export class AuctionsController {
     return plainToInstance(AuctionResponseDto, result, {
       excludeExtraneousValues: true,
     });
+  }
+
+  @Patch(':id')
+  async updateAuction(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: UpdateAuctionDto,
+  ): Promise<AuctionResponseDto> {
+    const result = await this.auctionsService.update(id, user, body);
+    return plainToInstance(AuctionResponseDto, result, {
+      excludeExtraneousValues: true,
+    });
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteAuction(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.auctionsService.remove(id, user);
   }
 
   @Public()

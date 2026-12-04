@@ -235,4 +235,139 @@ describe('Users (e2e)', () => {
     expect(response.body[0].status).toBe('closed');
     expect(response.body[0].currentPriceInCents).toBe(4000);
   });
+
+  //update  auction
+  it('update and withdraw auction', async () => {
+    // Register Bob
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ username: 'bob', password: 'correct horse battery staple' })
+      .expect(201);
+
+    // Login Ada
+    const adaLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ username: 'ada', password: 'correct horse battery staple' })
+      .expect(200);
+
+    // Login Bob
+    const bobLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ username: 'bob', password: 'correct horse battery staple' })
+      .expect(200);
+
+    // Ada creates an auction
+    const auction = await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${adaLogin.body.accessToken}`)
+      .send({
+        title: 'Vintage Sony PlayStation 1 Console',
+        description: 'Original Sony PlayStation 1',
+        startingPriceInCents: 5000,
+      })
+      .expect(201);
+
+    const auctionId = auction.body.id;
+
+    // Bob tries to change Ada's auction title
+    await request(app.getHttpServer())
+      .patch(`/auctions/${auctionId}`)
+      .set('Authorization', `Bearer ${bobLogin.body.accessToken}`)
+      .send({ title: 'Changed by Bob' })
+      .expect(403);
+
+    // Ada changes her auction title
+    await request(app.getHttpServer())
+      .patch(`/auctions/${auctionId}`)
+      .set('Authorization', `Bearer ${adaLogin.body.accessToken}`)
+      .send({ title: 'Updated by Ada' })
+      .expect(200);
+
+    // Bob places a bid
+    await request(app.getHttpServer())
+      .post(`/auctions/${auctionId}/bids`)
+      .set('Authorization', `Bearer ${bobLogin.body.accessToken}`)
+      .send({ amountInCents: 6000 })
+      .expect(201);
+
+    // Ada changes her auction title
+    await request(app.getHttpServer())
+      .patch(`/auctions/${auctionId}`)
+      .set('Authorization', `Bearer ${adaLogin.body.accessToken}`)
+      .send({ title: 'Updated by Ada' })
+      .expect(409);
+  });
+
+  //delete auctions
+  it('delete auctions', async () => {
+    // Register Bob
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ username: 'bob', password: 'correct horse battery staple' })
+      .expect(201);
+
+    // Login Ada
+    const adaLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ username: 'ada', password: 'correct horse battery staple' })
+      .expect(200);
+
+    // Login Bob
+    const bobLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ username: 'bob', password: 'correct horse battery staple' })
+      .expect(200);
+
+    // Ada creates the first auction
+    const auction1 = await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${adaLogin.body.accessToken}`)
+      .send({
+        title: 'Auction to delete',
+        description: 'This auction has no bids',
+        startingPriceInCents: 5000,
+      })
+      .expect(201);
+
+    // Bob tries to delete Ada's auction
+    await request(app.getHttpServer())
+      .delete(`/auctions/${auction1.body.id}`)
+      .set('Authorization', `Bearer ${bobLogin.body.accessToken}`)
+      .expect(403);
+
+    // Ada deletes her auction
+    await request(app.getHttpServer())
+      .delete(`/auctions/${auction1.body.id}`)
+      .set('Authorization', `Bearer ${adaLogin.body.accessToken}`)
+      .expect(204);
+
+    // Auction should no longer exist
+    await request(app.getHttpServer())
+      .get(`/auctions/${auction1.body.id}`)
+      .expect(404);
+
+    // Ada creates the second auction
+    const auction2 = await request(app.getHttpServer())
+      .post('/auctions')
+      .set('Authorization', `Bearer ${adaLogin.body.accessToken}`)
+      .send({
+        title: 'Auction with a bid',
+        description: 'This auction will receive a bid',
+        startingPriceInCents: 5000,
+      })
+      .expect(201);
+
+    // Bob places a bid
+    await request(app.getHttpServer())
+      .post(`/auctions/${auction2.body.id}/bids`)
+      .set('Authorization', `Bearer ${bobLogin.body.accessToken}`)
+      .send({ amountInCents: 6000 })
+      .expect(201);
+
+    // Ada tries to delete the auction with a bid
+    await request(app.getHttpServer())
+      .delete(`/auctions/${auction2.body.id}`)
+      .set('Authorization', `Bearer ${adaLogin.body.accessToken}`)
+      .expect(409);
+  });
 });

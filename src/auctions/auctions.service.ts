@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Auction } from './auctions.entity.js';
 import { Bid } from '../bids/bids.entity.js';
@@ -6,6 +11,7 @@ import { Repository } from 'typeorm';
 import { CreateAuctionDto } from './dto/create-auction.dto.js';
 import { AuthUser } from '../auth/auth.types.js';
 import { User } from '../users/user.entity.js';
+import { UpdateAuctionDto } from './dto/update-auction.dto.js';
 
 export type AuctionWithStats = Auction & {
   currentPriceInCents: number;
@@ -76,6 +82,61 @@ export class AuctionsService {
       currentPriceInCents: savedAuction.startingPriceInCents,
       bidCount: 0,
     };
+  }
+  // update
+  async update(
+    id: string,
+    user: AuthUser,
+    auction_peyload: UpdateAuctionDto,
+  ): Promise<Auction> {
+    const auction = await this.auctions.findOne({
+      where: { id },
+      relations: {
+        owner: true,
+      },
+    });
+    if (!auction) {
+      throw new NotFoundException(`Auction with ID ${id} not found`);
+    }
+
+    // not owner
+    if (auction.owner.id !== user.id) {
+      throw new ForbiddenException('Only the owner may edit this auction');
+    }
+    // 409 once the auction has at least one bid
+    const bidCount = await this.getBidCount(id);
+
+    if (bidCount > 0) {
+      throw new ConflictException('Auction with bids cannot be updated');
+    }
+
+    this.auctions.merge(auction, auction_peyload);
+    return this.auctions.save(auction);
+  }
+
+  async remove(id: string, user: AuthUser) {
+    const auction = await this.auctions.findOne({
+      where: { id },
+      relations: {
+        owner: true,
+      },
+    });
+    if (!auction) {
+      throw new NotFoundException(`Auction with ID ${id} not found`);
+    }
+
+    // not owner
+    if (auction.owner.id !== user.id) {
+      throw new ForbiddenException('Only the owner may delete this auction');
+    }
+    // 409 once the auction has at least one bid
+    const bidCount = await this.getBidCount(id);
+
+    if (bidCount > 0) {
+      throw new ConflictException('Auction with bids cannot be deleted');
+    }
+
+    return this.auctions.remove(auction);
   }
 
   async getAllAuctions(
