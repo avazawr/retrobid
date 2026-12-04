@@ -8,6 +8,23 @@ RetroBid is a NestJS recap project: an auction API for reselling used retro tech
 $ npm install
 ```
 
+### Environment Setup
+
+The application requires the following environment variables:
+
+1. Copy `.env.example` to `.env`.
+2. Configure the variables:
+
+   ```env
+   DATABASE_PATH=./database.sqlite
+   TYPEORM_SYNCHRONIZE=true
+   JWT_SECRET=your-secret-key
+   ```
+
+DATABASE_PATH – path to the SQLite database file.
+TYPEORM_SYNCHRONIZE – enables automatic database schema synchronization.
+JWT_SECRET – secret key used to sign JWT tokens. Replace the example value with your own secret.
+
 ## Compile and run the project
 
 ```bash
@@ -33,6 +50,22 @@ $ npm run test:e2e
 # test coverage
 $ npm run test:cov
 ```
+
+### Design Decisions
+
+**1. Auction and User Relationship**
+
+Auctions reference their owner through a `ManyToOne` relationship. Bids also reference users and auctions. This keeps the database structure normalized and allows retrieving related information through TypeORM relations.
+
+**2. Current Price Calculation**
+
+The current price is calculated from the highest bid rather than stored separately in the auction entity. If an auction has no bids, its starting price is used. This avoids storing redundant data and prevents inconsistencies between the current price and actual bids.
+
+**3. Separation of Business Logic and API Responses**
+
+Business logic is handled in services, while controllers are responsible for handling HTTP requests and returning response DTOs. This keeps the business logic independent of the API response format and allows the same service methods to be reused.
+
+# Development History and Questions
 
 ### Frage zu meiner Lösung für `owner_name`
 

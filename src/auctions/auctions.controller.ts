@@ -22,6 +22,7 @@ import { AuctionResponseDto } from './dto/auction-response.dto.js';
 import { Public } from '../auth/public.decorator.js';
 import type { AuctionStatus } from './auctions.service.js';
 import { UpdateAuctionDto } from './dto/update-auction.dto.js';
+import { AuctionMyBidsResponseDto } from './dto/auction-my-bids-response.dto.js';
 
 @Controller('auctions')
 export class AuctionsController {
@@ -57,6 +58,17 @@ export class AuctionsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.auctionsService.remove(id, user);
+  }
+
+  @Get('/my-bids')
+  async getMyBids(
+    @CurrentUser() user: AuthUser,
+  ): Promise<AuctionMyBidsResponseDto[]> {
+    const auctions = await this.auctionsService.getAuctionsWithMyBids(user);
+
+    return plainToInstance(AuctionMyBidsResponseDto, auctions, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @Public()

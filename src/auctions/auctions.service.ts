@@ -12,11 +12,17 @@ import { CreateAuctionDto } from './dto/create-auction.dto.js';
 import { AuthUser } from '../auth/auth.types.js';
 import { User } from '../users/user.entity.js';
 import { UpdateAuctionDto } from './dto/update-auction.dto.js';
+import { AuctionMyBidsResponseDto } from './dto/auction-my-bids-response.dto.js';
 
 export type AuctionWithStats = Auction & {
   currentPriceInCents: number;
   bidCount: number;
   winner: string | null;
+};
+
+export type AuctionMyBid = Auction & {
+  myBid: number;
+  status: string;
 };
 
 export type AuctionStatus = 'open' | 'closed';
@@ -211,5 +217,50 @@ export class AuctionsService {
       throw new NotFoundException(`Auction with ID ${id} not found`);
     }
     return this.addStats(auction);
+  }
+
+  //getAuctionsWithMyBids
+  async getAuctionsWithMyBids(user: AuthUser): Promise<AuctionMyBid[]> {
+    const all_auctions = await this.auctions.find({
+      relations: {
+        owner: true,
+        bids: {
+          user: true,
+        },
+      },
+    });
+
+    const userAuctions = all_auctions.filter((auction) =>
+      auction.bids.some((bid) => bid.user.id === user.id),
+    );
+
+    const result: AuctionMyBid[] = userAuctions.map((auction) => {
+      const myBid = Math.max(
+        ...auction.bids
+          .filter((bid) => bid.user.id === user.id)
+          .map((bid) => bid.amountInCents),
+      );
+
+      const highestBid = Math.max(
+        ...auction.bids.map((bid) => bid.amountInCents),
+      );
+
+      const isWinner = myBid === highestBid;
+      const isFinished = auction.endsAt < new Date();
+
+      return {
+        ...auction,
+        myBid: myBid,
+        status: isFinished
+          ? isWinner
+            ? 'won'
+            : 'lost'
+          : isWinner
+            ? 'leading'
+            : 'outbid',
+      };
+    });
+
+    return result;
   }
 }
