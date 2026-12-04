@@ -22,10 +22,12 @@ The application requires the following environment variables:
    ```
 
 DATABASE_PATH – path to the SQLite database file.
+
 TYPEORM_SYNCHRONIZE – enables automatic database schema synchronization.
+
 JWT_SECRET – secret key used to sign JWT tokens. Replace the example value with your own secret.
 
-## Compile and run the project
+### Compile and run the project
 
 ```bash
 # development
@@ -38,7 +40,7 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
-## Run tests
+### Run tests
 
 ```bash
 # unit tests
@@ -51,7 +53,7 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
-### Design Decisions
+## Design Decisions
 
 **1. Auction and User Relationship**
 
@@ -67,7 +69,7 @@ Business logic is handled in services, while controllers are responsible for han
 
 # Development History and Questions
 
-### Frage zu meiner Lösung für `owner_name`
+## Frage zu meiner Lösung für `owner_name`
 
 Im POST-Service sollte laut Aufgabenstellung eine Auktion inklusive `owner_name` zurückgegeben werden.
 
@@ -98,7 +100,7 @@ Allerdings erscheint mir diese Lösung etwas umständlich und nicht intuitiv.
 
 **Frage: Ist das so in Ordnung, oder wäre es besser, im POST-Service eine zusätzliche Datenbankabfrage durchzuführen?**
 
-## `currentPriceInCents` and `bidCount`
+## currentPriceInCents and bidCount
 
 Es wurde entschieden, keine separaten Felder zur `Auction`-Entity hinzuzufügen, um zu vermeiden, dass bei jedem erfolgreichen Gebot zwei Tabellen synchronisiert werden müssen.
 
