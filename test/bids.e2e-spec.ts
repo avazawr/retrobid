@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Auction } from '../src/auctions/auctions.entity.js';
+import { clearDatabase } from './clear-database.js';
 
 describe('Users (e2e)', () => {
   let app: INestApplication<App>;
@@ -18,6 +19,8 @@ describe('Users (e2e)', () => {
 
     app = moduleRef.createNestApplication();
     await app.init();
+
+    await clearDatabase(app);
 
     // Register auction owner
     await request(app.getHttpServer())

@@ -25,7 +25,7 @@ export class Auction {
   @Column()
   startingPriceInCents: number;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
   @Column()

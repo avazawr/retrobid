@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { clearDatabase } from './clear-database.js';
 
 describe('Users (e2e)', () => {
   let app: INestApplication<App>;
@@ -14,6 +15,7 @@ describe('Users (e2e)', () => {
 
     app = moduleRef.createNestApplication();
     await app.init();
+    await clearDatabase(app);
   });
 
   afterEach(async () => {

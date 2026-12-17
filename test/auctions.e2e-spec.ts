@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { Repository } from 'typeorm';
 import { Auction } from '../src/auctions/auctions.entity.js';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { clearDatabase } from './clear-database.js';
 
 describe('Users (e2e)', () => {
   let app: INestApplication<App>;
@@ -17,6 +18,9 @@ describe('Users (e2e)', () => {
 
     app = moduleRef.createNestApplication();
     await app.init();
+
+    await clearDatabase(app);
+    //auth = { Authorization: `Bearer ${await signUp(app)}` };
 
     // create user
     const response = await request(app.getHttpServer())
@@ -141,6 +145,11 @@ describe('Users (e2e)', () => {
       .expect(200);
 
     expect(singleResponse.body.id).toBe(auction.body.id);
+
+    // test for createdAt: list an auction, read it with GET /auctions/:id, and expect Math.abs(Date.now() - Date.parse(createdAt)) to be less than 5000 milliseconds.
+    const createdAt = singleResponse.body.createdAt;
+
+    expect(Math.abs(Date.now() - Date.parse(createdAt))).toBeLessThan(5000);
 
     // Get all auctions
     const response = await request(app.getHttpServer())

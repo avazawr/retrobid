@@ -8,5 +8,9 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    fileParallelism: false,
+    env: {
+      DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/retrobid',
+    },
   },
 });

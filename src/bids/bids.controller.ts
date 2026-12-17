@@ -21,6 +21,7 @@ import {
   ApiOkResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Public } from '../auth/public.decorator.js';
 
 @Controller()
 export class BidsController {
@@ -36,7 +37,7 @@ export class BidsController {
   })
   @ApiForbiddenResponse({ description: 'Cannot bid on your own auction' })
   @ApiNotFoundResponse({ description: 'Auction not found' })
-  @ApiUnauthorizedResponse({ description: 'Authentication required' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
   @ApiConflictResponse({
     description:
       'Auction has ended or bid is not higher than the current highest bid',
@@ -58,7 +59,7 @@ export class BidsController {
     type: [BidResponseDto],
   })
   @ApiBadRequestResponse({ description: 'Invalid auction ID' })
-  @ApiUnauthorizedResponse({ description: 'Authentication required' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
   @ApiNotFoundResponse({ description: 'Auction not found' })
   @Get('/auctions/:id/bids')
   findByAuction(@Param('id', ParseUUIDPipe) auctionId: string) {
