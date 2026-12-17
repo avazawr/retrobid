@@ -97,153 +97,95 @@ The current price is calculated from the highest bid rather than stored separate
 
 Business logic is handled in services, while controllers are responsible for handling HTTP requests and returning response DTOs. This keeps the business logic independent of the API response format and allows the same service methods to be reused.
 
-# Development History and Questions
+### Docker
 
-## Frage zu meiner Lösung für `owner_name`
+The project has been adapted to support Docker deployment.
 
-Im POST-Service sollte laut Aufgabenstellung eine Auktion inklusive `owner_name` zurückgegeben werden.
+#### Prerequisites
 
-Einen zusätzlichen Abruf des Users aus der Datenbank hielt ich für unnötig, da ich seine Daten bereits über das Token hatte. Deshalb gebe ich Folgendes zurück:
+- Docker Desktop (Windows/macOS) or Docker Engine (Linux).
+- A running PostgreSQL database accessible from the Docker container.
 
-```typescript
-// auctions/auctions.service.ts
-const savedAuction = await this.auctions.save(new_auction); // Enthält kein owner_name.
+#### 1. Configure environment variables
 
-return {
-  ...savedAuction,
-  owner_name: owner.username,
-};
+Create a `.env.docker` file in the project root directory. You can use `.env.docker.example` as a template.
+
+Configure the required variables:
+
+```env
+DATABASE_URL=postgres://postgres:postgres@host.docker.internal:5432/retrobid
+JWT_SECRET=your-local-secret-key-at-least-32-characters-long
+PORT=4000
 ```
 
-Bei GET-Anfragen soll jedoch einfach das `AuctionResponseDto` zurückgegeben werden.
+Adjust the database connection details to match your PostgreSQL setup.
 
-Damit beides funktioniert, habe ich folgende Lösung gefunden:
+**Note:** When connecting to PostgreSQL running on the host machine, use `host.docker.internal` instead of `localhost`. Inside a container, `localhost` refers to the container itself.
 
-```typescript
-// auctions/dto/auction-response.dto.ts
-@Expose()
-@Transform(({ obj }) => obj.owner?.username ?? obj.owner_name)
-owner_name: string;
+#### 2. Build the Docker image
+
+From the project root directory, run:
+
+```bash
+docker build -t retrobid .
 ```
 
-Allerdings erscheint mir diese Lösung etwas umständlich und nicht intuitiv.
+This creates a Docker image named `retrobid`.
 
-**Frage: Ist das so in Ordnung, oder wäre es besser, im POST-Service eine zusätzliche Datenbankabfrage durchzuführen?**
+#### 3. Run the container
 
-## currentPriceInCents and bidCount
+Start the application using:
 
-Es wurde entschieden, keine separaten Felder zur `Auction`-Entity hinzuzufügen, um zu vermeiden, dass bei jedem erfolgreichen Gebot zwei Tabellen synchronisiert werden müssen.
-
-Dafür musste das `Bid`-Repository in den `AuctionsService` injiziert werden, um eine zirkuläre Abhängigkeit zu vermeiden.
-
-Ich möchte Feedback dazu erhalten, ob dieser Ansatz sinnvoll ist und, falls nicht, welche Alternativen es gibt.
-
-Da die Gebotsstatistik separat abgefragt werden musste, führte die ursprüngliche Implementierung von `getAllAuctions()` zu einer zu großen Anzahl von Datenbankabfragen:
-
-```typescript
-async getAllAuctions(): Promise<AuctionWithStats[]> {
-  const auctions = await this.auctions.find({
-    relations: {
-      owner: true,
-    },
-  });
-
-  return Promise.all(auctions.map((auction) => this.addStats(auction)));
-}
+```bash
+docker run --name retrobid --env-file .env.docker -p 4000:4000 -d retrobid
 ```
 
-Eine Lösung wurde mithilfe des `QueryBuilder` gefunden. Allerdings verstehe ich noch nicht vollständig, wie dieser funktioniert.
+The application will be available at:
 
-```typescript
-private async getAllBidStats(): Promise<
-    Map<string, { bidCount: number; currentPriceInCents: number }>
-  > {
-    const rows = await this.bids
-      .createQueryBuilder('bid')
-      .innerJoin('bid.auction', 'auction')
-      .select('auction.id', 'auctionId')
-      .addSelect('COUNT(bid.id)', 'bidCount')
-      .addSelect('MAX(bid.amountInCents)', 'currentPriceInCents')
-      .groupBy('auction.id')
-      .getRawMany();
+http://localhost:4000
 
-    return new Map(
-      rows.map((row) => [
-        row.auctionId,
-        {
-          bidCount: Number(row.bidCount),
-          currentPriceInCents: Number(row.currentPriceInCents),
-        },
-      ]),
-    );
-  }
+#### 4. Check container status and logs
 
-  async getAllAuctions(): Promise<AuctionWithStats[]> {
-    const auctions = await this.auctions.find({
-      relations: {
-        owner: true,
-      },
-    });
+Check whether the container is running:
 
-    const stats = await this.getAllBidStats();
-
-    return auctions.map((auction) => {
-      const bidStats = stats.get(auction.id);
-
-      return {
-        ...auction,
-        bidCount: bidStats?.bidCount ?? 0,
-        currentPriceInCents:
-          bidStats?.currentPriceInCents ?? auction.startingPriceInCents,
-      };
-    });
-  }
+```bash
+docker ps
 ```
 
-Ich habe eine Frage: Wie löst man solche Aufgaben in realen Projekten?
+View application logs:
 
-## **status** und **maxPrice**
-
-Nach der Implementierung der Filterung habe ich `QueryBuilder` direkt in der Service-Methode `getAllAuctions` verwendet.
-
-Die Methode `getAllBidStats` aus der vorherigen Aufgabe wurde dadurch überflüssig und entfernt.
-
-**Hinweis:** Aufgrund des Zeitmangels habe ich für das Schreiben der Tests in dieser Phase KI verwendet.
-
-## Winner
-
-Bei der Implementierung der Winner-Funktion wurde deutlich, dass die Methode `getAllBidStats` zu umfangreich und schwer verständlich geworden war.
-
-Außerdem gab es Code-Duplikationen: Die Berechnung und Ergänzung zusätzlicher Felder für `findById` und `getAllAuctions` waren in unterschiedlichen Methoden implementiert und wurden unterschiedlich ausgeführt.
-
-Daher wurde ein Refactoring durchgeführt.
-
-**Ergebnis:**
-
-- Eine gemeinsame Methode `addStats` für beide Anwendungsfälle.
-- `addStats` greift nicht auf die Datenbank zu.
-
-```typescript
-private addStats(auction: Auction): AuctionWithStats {
-    let bidCount = this.calcBidsCount(auction);
-    let currentPriceInCents = this.calcCurrentPriceInCents(auction);
-    let winner = this.calcWinner(auction);
-
-    return {
-      ...auction,
-      bidCount,
-      currentPriceInCents,
-      winner,
-    };
-  }
-  private calcBidsCount(auction: Auction): number {
-    return auction.bids.length;
-  }
-  private calcCurrentPriceInCents(auction: Auction): number {
-    const maxBid = Math.max(
-      auction.startingPriceInCents,
-      ...auction.bids.map((bid) => bid.amountInCents),
-    );
-    return maxBid;
-  }
+```bash
+docker logs retrobid
 ```
+
+Follow the logs in real time:
+
+```bash
+docker logs -f retrobid
+```
+
+#### 5. Stop and restart the container
+
+Stop the application:
+
+```bash
+docker stop retrobid
+```
+
+Start it again:
+
+```bash
+docker start retrobid
+```
+
+#### 6. Remove the container
+
+To remove the container after stopping it:
+
+```bash
+docker rm retrobid
+```
+
+To rebuild the image after changing the application code, remove the old container, rebuild the image, and create a new container using the commands above.
+
+**Note:** The `.env.docker` file contains local configuration and secrets. It must not be committed to Git. Use `.env.docker.example` as a template instead.
