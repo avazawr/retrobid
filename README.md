@@ -189,3 +189,9 @@ docker rm retrobid
 To rebuild the image after changing the application code, remove the old container, rebuild the image, and create a new container using the commands above.
 
 **Note:** The `.env.docker` file contains local configuration and secrets. It must not be committed to Git. Use `.env.docker.example` as a template instead.
+
+#### 7. Start App end DB in containers
+
+```bash
+docker compose --profile container up -d app-container
+```
