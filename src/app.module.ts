@@ -15,13 +15,18 @@ import { BidsModule } from './bids/bids.module.js';
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        url: config.getOrThrow<string>('DATABASE_URL'),
-        autoLoadEntities: true,
-        synchronize: config.get('TYPEORM_SYNCHRONIZE') === 'true',
-        logging: false,
-      }),
+
+      useFactory: (config: ConfigService) => {
+        const production = config.get('NODE_ENV') === 'production';
+        return {
+          type: 'postgres',
+          url: config.getOrThrow<string>('DATABASE_URL'),
+          autoLoadEntities: true,
+          synchronize: !production,
+          migrations: ['dist/migrations/*.js'],
+          migrationsRun: production,
+        };
+      },
     }),
     AuthModule,
     UsersModule,
